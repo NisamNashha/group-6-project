@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section class="result-layout">
+    <div class="result-summary">
+        <p class="eyebrow">Verification Result</p>
+        <h1>Receipt review completed</h1>
+
+        <div class="result-card {% if status == 'ACCESS GRANTED' %}card-granted{% elif status == 'ACCESS DENIED' %}card-denied{% else %}card-suspicious{% endif %}">
+            <div class="status-pill large {% if status == 'ACCESS GRANTED' %}status-green{% elif status == 'ACCESS DENIED' %}status-red{% else %}status-yellow{% endif %}">
+                {{ status }}
+            </div>
+            <p class="helper-text">{{ verification_note }}</p>
+
+            {% if issues %}
+            <div class="issue-panel">
+                <h3>Detected anomalies</h3>
+                <ul class="issue-list">
+                    {% for issue in issues %}
+                    <li>{{ issue }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <div class="detail-grid">
+                <div class="detail-box">
+                    <span>Amount</span>
+                    <strong>{{ amount }}</strong>
+                </div>
+                <div class="detail-box">
+                    <span>Reference</span>
+                    <strong>{{ reference }}</strong>
+                </div>
+                {% if matched_payment %}
+                <div class="detail-box">
+                    <span>Student ID</span>
+                    <strong>{{ matched_payment.student_id }}</strong>
+                </div>
+                <div class="detail-box">
+                    <span>DB Status</span>
+                    <strong>{{ matched_payment.status }}</strong>
+                </div>
+                {% endif %}
+                {% if ml_prediction %}
+                <div class="detail-box">
+                    <span>ML Prediction</span>
+                    <strong>{{ ml_prediction.label }}</strong>
+                </div>
+                <div class="detail-box">
+                    <span>ML Confidence</span>
+                    <strong>{{ (ml_prediction.confidence * 100)|int }}%</strong>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="button-row">
+            <a class="btn-secondary" href="{{ url_for('index') }}">Verify Another Receipt</a>
+            <a class="btn-primary" href="{{ url_for('download_slip') }}">Download Slip</a>
+        </div>
+    </div>
+
+    <div class="result-panels">
+        <article class="info-panel">
+            <h3>Uploaded Receipt</h3>
+            <img class="receipt-preview" src="{{ url_for('uploaded_file', filename=uploaded_file) }}" alt="Uploaded receipt image">
+        </article>
+
+        <article class="info-panel">
+            <h3>Detected Candidates</h3>
+            <p><strong>Amounts:</strong> {{ amount_candidates|join(', ') if amount_candidates else 'None detected' }}</p>
+            <p><strong>References:</strong> {{ reference_candidates|join(', ') if reference_candidates else 'None detected' }}</p>
+            {% if ml_prediction %}
+            <p><strong>ML training samples:</strong> {{ ml_prediction.training_samples }}</p>
+            <p><strong>Nearest neighbors used:</strong> {{ ml_prediction.neighbor_count }}</p>
+            {% endif %}
+        </article>
+
+        {% if show_ocr_text %}
+        <article class="info-panel">
+            <h3>OCR Extracted Text</h3>
+            <pre>{{ text }}</pre>
+        </article>
+        {% endif %}
+    </div>
+</section>
+
+{% endblock %}

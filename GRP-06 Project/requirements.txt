@@ -1,0 +1,9 @@
+Flask
+Flask-Mail
+google-genai
+openai
+python-dotenv
+Pillow
+pytesseract
+matplotlib
+Werkzeug

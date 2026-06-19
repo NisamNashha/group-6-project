@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section class="auth-card">
+    <p class="eyebrow">Student Registration</p>
+    <h1>Create your account</h1>
+    <p class="subtitle">New registrations are created with student access by default.</p>
+
+    <form method="POST" class="stack-form">
+        <div class="form-group">
+            <label for="username">Username</label>
+            <input id="username" type="text" name="username" placeholder="Choose a username" autocomplete="username" autocapitalize="none" required>
+        </div>
+        <div class="form-group">
+            <label for="password">Password</label>
+            <input id="password" type="password" name="password" placeholder="Create a password" autocomplete="new-password" required>
+        </div>
+        <div class="form-group">
+            <label for="confirm_password">Confirm Password</label>
+            <input id="confirm_password" type="password" name="confirm_password" placeholder="Re-enter your password" autocomplete="new-password" required>
+        </div>
+        <button type="submit">Create Account</button>
+    </form>
+
+    <div class="auth-divider">or continue with Google</div>
+    {% if google_login_enabled %}
+    <button type="button" class="btn-google" id="googleSignupButton">Continue with Google</button>
+    <div
+        id="googleSignupRender"
+        class="google-signin-wrap"
+        data-client-id="{{ google_client_id }}"
+        data-login-url="{{ url_for('google_login') }}"
+    ></div>
+    <p class="auth-switch">Google sign-in creates or reuses a student account from your verified Google email.</p>
+    {% else %}
+    <button type="button" class="btn-google" disabled>Continue with Google</button>
+    <p class="auth-switch">Add `GOOGLE_CLIENT_ID` in `.env` to enable Google login.</p>
+    {% endif %}
+
+    <p class="auth-switch">Already registered? <a href="{{ url_for('login') }}">Back to login</a></p>
+</section>
+
+{% if google_login_enabled %}
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+    (() => {
+        const googleSignupButton = document.getElementById("googleSignupButton");
+        const googleSignupRender = document.getElementById("googleSignupRender");
+        if (!googleSignupButton || !googleSignupRender) {
+            return;
+        }
+
+        const clientId = googleSignupRender.dataset.clientId;
+        const loginUrl = googleSignupRender.dataset.loginUrl;
+
+        const handleGoogleCredential = async (response) => {
+            try {
+                const loginResponse = await fetch(loginUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ credential: response.credential })
+                });
+                const payload = await loginResponse.json();
+                if (!loginResponse.ok || !payload.ok) {
+                    window.alert(payload.message || "Google login failed.");
+                    return;
+                }
+                window.location.href = payload.redirect || "/";
+            } catch (_error) {
+                window.alert("Google login failed. Please try again.");
+            }
+        };
+
+        const mountGoogleButton = () => {
+            if (!window.google || !clientId) {
+                return false;
+            }
+
+            window.google.accounts.id.initialize({
+                client_id: clientId,
+                callback: handleGoogleCredential,
+            });
+            googleSignupButton.addEventListener("click", () => {
+                window.google.accounts.id.prompt();
+            });
+            window.google.accounts.id.renderButton(googleSignupRender, {
+                theme: "outline",
+                size: "large",
+                width: 320,
+                text: "signup_with"
+            });
+            return true;
+        };
+
+        const mountTimer = window.setInterval(() => {
+            if (mountGoogleButton()) {
+                window.clearInterval(mountTimer);
+            }
+        }, 250);
+    })();
+</script>
+{% endif %}
+{% endblock %}

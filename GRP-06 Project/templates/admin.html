@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section class="dashboard-header">
+    <p class="eyebrow">Admin Dashboard</p>
+    <h1>Payment records overview</h1>
+    <p class="subtitle">Search, filter, and review the live SQLite payment database.</p>
+</section>
+
+<section class="stats-grid">
+    <article class="stat-card">
+        <span class="stat-label">Total Payments</span>
+        <strong>{{ total_payments }}</strong>
+    </article>
+    <article class="stat-card">
+        <span class="stat-label">Valid Payments</span>
+        <strong class="green">{{ valid_payments }}</strong>
+    </article>
+    <article class="stat-card">
+        <span class="stat-label">Invalid Payments</span>
+        <strong class="red">{{ invalid_payments }}</strong>
+    </article>
+</section>
+
+<section class="table-panel">
+    <form class="filter-bar" method="GET">
+        <input type="text" name="q" placeholder="Search by student, amount, or reference" value="{{ search_term }}">
+        <select name="status">
+            <option value="">All statuses</option>
+            <option value="VALID" {% if status_filter == 'VALID' %}selected{% endif %}>VALID</option>
+            <option value="PENDING" {% if status_filter == 'PENDING' %}selected{% endif %}>PENDING</option>
+            <option value="REJECTED" {% if status_filter == 'REJECTED' %}selected{% endif %}>REJECTED</option>
+        </select>
+        <button type="submit">Apply Filter</button>
+    </form>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Student ID</th>
+                    <th>Amount</th>
+                    <th>Reference</th>
+                    <th>Status</th>
+                    <th>Created At</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in data %}
+                <tr>
+                    <td>{{ row.id }}</td>
+                    <td>{{ row.student_id }}</td>
+                    <td>LKR {{ row.amount }}</td>
+                    <td>{{ row.reference }}</td>
+                    <td>
+                        <span class="status-pill {% if row.status == 'VALID' %}status-green{% elif row.status == 'REJECTED' %}status-red{% else %}status-yellow{% endif %}">
+                            {{ row.status }}
+                        </span>
+                    </td>
+                    <td>{{ row.created_at }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6">No payment records matched the current filter.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% endblock %}

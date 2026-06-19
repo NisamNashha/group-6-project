@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+{% block content %}
+<div class="auth-wrapper">
+    <section class="auth-card auth-card-cyber">
+        <div class="auth-header">
+            <div class="auth-icon-wrap" aria-hidden="true">AV</div>
+            <p class="eyebrow">Authentication</p>
+            <h1>Secure Login</h1>
+            <p class="auth-subtitle">Web application for Sri Lanka with desktop, Android, and iOS support</p>
+        </div>
+
+        <form method="POST" class="stack-form">
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input id="username" type="text" name="username" class="form-control" placeholder="Enter your username" autocomplete="username" autocapitalize="none" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input id="password" type="password" name="password" class="form-control" placeholder="Enter your password" autocomplete="current-password" required>
+            </div>
+
+            <label class="form-check" for="remember">
+                <input type="checkbox" name="remember" id="remember">
+                <span>Remember me</span>
+            </label>
+
+            <button type="submit" class="btn-block">Login to System</button>
+        </form>
+
+        {% if google_login_enabled %}
+        <div class="auth-divider">or continue with Google</div>
+        <button type="button" class="btn-google" id="googleQuickLogin">Continue with Google</button>
+        <div
+            id="googleSignInButton"
+            class="google-signin-wrap"
+            data-client-id="{{ google_client_id }}"
+            data-login-url="{{ url_for('google_login') }}"
+        ></div>
+        <p class="auth-switch">Google sign-in uses your verified Google email to create or reuse a student account.</p>
+        {% else %}
+        <div class="auth-divider">or continue with Google</div>
+        <button type="button" class="btn-google" disabled>Continue with Google</button>
+        <p class="auth-switch">Google sign-in is available after `GOOGLE_CLIENT_ID` is added to the environment.</p>
+        {% endif %}
+
+        <div class="auth-divider">student and admin access</div>
+
+        <p class="auth-switch">No account? <a class="auth-link" href="{{ url_for('signup') }}">Register here</a></p>
+
+        <div class="auth-quick-note">
+            <span>Use your assigned account credentials. If camera capture is needed on iPhone or Android, sign in and open the upload page in a secure browser session.</span>
+        </div>
+    </section>
+</div>
+{% if google_login_enabled %}
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+    (() => {
+        const googleQuickLogin = document.getElementById("googleQuickLogin");
+        const googleSignInButton = document.getElementById("googleSignInButton");
+        if (!googleSignInButton) {
+            return;
+        }
+
+        const clientId = googleSignInButton.dataset.clientId;
+        const loginUrl = googleSignInButton.dataset.loginUrl;
+
+        const handleGoogleCredential = async (response) => {
+            try {
+                const loginResponse = await fetch(loginUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ credential: response.credential })
+                });
+                const payload = await loginResponse.json();
+                if (!loginResponse.ok || !payload.ok) {
+                    window.alert(payload.message || "Google login failed.");
+                    return;
+                }
+                window.location.href = payload.redirect || "/";
+            } catch (_error) {
+                window.alert("Google login failed. Please try again.");
+            }
+        };
+
+        const mountGoogleButton = () => {
+            if (!window.google || !clientId) {
+                return false;
+            }
+            window.google.accounts.id.initialize({
+                client_id: clientId,
+                callback: handleGoogleCredential,
+            });
+            if (googleQuickLogin) {
+                googleQuickLogin.addEventListener("click", () => {
+                    window.google.accounts.id.prompt();
+                });
+            }
+            window.google.accounts.id.renderButton(googleSignInButton, {
+                theme: "outline",
+                size: "large",
+                width: 320,
+                text: "signin_with"
+            });
+            return true;
+        };
+
+        const mountTimer = window.setInterval(() => {
+            if (mountGoogleButton()) {
+                window.clearInterval(mountTimer);
+            }
+        }, 250);
+    })();
+</script>
+{% endif %}
+{% endblock %}

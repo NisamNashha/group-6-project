@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section class="hero-card">
+    <div class="hero-copy">
+        <p class="eyebrow">Student Verification Web Application</p>
+        <h1>Upload a hostel payment receipt and verify access in seconds.</h1>
+        <p class="hero-text">
+            This web application uses OCR, regex cleanup, a lightweight machine-learning verifier, and database validation to classify each receipt as granted, denied, or suspicious, and it supports desktop, Android, and iOS devices.
+        </p>
+        <div class="stats-inline">
+            <span>{{ valid_count }} valid payments on record</span>
+            <span>{{ total_count }} total payment records</span>
+        </div>
+    </div>
+
+    <div class="upload-panel">
+        <h2>Verify E-Receipt</h2>
+        <form action="{{ url_for('upload') }}" method="POST" enctype="multipart/form-data">
+            <div class="form-group">
+                <label class="file-label" for="receipt">Choose image</label>
+                <input id="receipt" type="file" name="receipt" accept="image/*,.png,.jpg,.jpeg,.bmp,.tiff,.webp" capture="environment">
+            </div>
+
+            <div class="smart-assistant" id="smartAssistant" hidden>
+                <div class="assistant-head">
+                    <strong>JavaScript pre-check</strong>
+                    <span>The browser checks the selected image before it is sent to the server.</span>
+                </div>
+                <div class="assistant-grid">
+                    <div class="assistant-preview-wrap">
+                        <img id="selectedPreview" class="assistant-preview" alt="Selected receipt preview" hidden>
+                    </div>
+                    <div class="assistant-metrics">
+                        <div class="detail-box">
+                            <span>Client Readiness</span>
+                            <strong id="readinessScore">0%</strong>
+                        </div>
+                        <div class="detail-box">
+                            <span>Estimated Quality</span>
+                            <strong id="qualityLabel">Waiting</strong>
+                        </div>
+                        <div class="detail-box">
+                            <span>File Info</span>
+                            <strong id="fileMeta">No file selected</strong>
+                        </div>
+                    </div>
+                </div>
+                <ul class="issue-list assistant-list" id="assistantHints"></ul>
+            </div>
+
+            <div class="camera-panel">
+                <div class="camera-head">
+                    <strong>Camera access</strong>
+                    <span>Use your Android, iPhone, or any other device camera to scan a printed or digital receipt.</span>
+                </div>
+                <p class="helper-text camera-support-hint" id="cameraSupportHint">
+                    If live camera access is blocked, the file picker above can still open the rear camera on most Android and iOS devices.
+                </p>
+                <video id="cameraPreview" class="camera-preview" autoplay playsinline muted hidden></video>
+                <img id="cameraSnapshot" class="camera-preview" alt="Captured receipt preview" hidden>
+                <canvas id="cameraCanvas" hidden></canvas>
+                <input id="cameraImage" type="hidden" name="camera_image">
+
+                <div class="camera-actions">
+                    <button class="btn-secondary" type="button" id="startCamera">Enable Camera</button>
+                    <button class="btn-secondary" type="button" id="captureReceipt" disabled>Capture Receipt</button>
+                    <button class="btn-secondary" type="button" id="retakeReceipt" disabled>Retake</button>
+                </div>
+            </div>
+
+            <button id="submitReceiptButton" type="submit" onclick="this.innerText='Processing...';">Upload & Verify</button>
+        </form>
+        <p class="helper-text">
+            Supported files: PNG, JPG, JPEG, BMP, TIFF, WEBP. Uploads up to 12 MB are supported, including phone camera images and screenshots from desktop, Android, and iOS devices.
+        </p>
+    </div>
+</section>
+
+<section class="panel-grid">
+    <article class="info-panel">
+        <h3>How validation works</h3>
+        <ul class="info-list">
+            <li><strong>Access Granted:</strong> extracted amount and reference match a valid database record.</li>
+            <li><strong>Access Denied:</strong> receipt data conflicts with the payment records.</li>
+            <li><strong>Suspicious:</strong> OCR, anomaly checks, or the ML verifier found the receipt too risky for automatic approval.</li>
+        </ul>
+    </article>
+
+    <article class="info-panel">
+        <h3>Your recent records</h3>
+        {% if recent_payments %}
+        <div class="compact-table">
+            <div class="compact-table-head">
+                <span>Reference</span>
+                <span>Amount</span>
+                <span>Status</span>
+            </div>
+            {% for payment in recent_payments %}
+            <div class="compact-table-row">
+                <span>{{ payment.reference }}</span>
+                <span>LKR {{ payment.amount }}</span>
+                <span class="status-pill {% if payment.status == 'VALID' %}status-green{% elif payment.status == 'REJECTED' %}status-red{% else %}status-yellow{% endif %}">
+                    {{ payment.status }}
+                </span>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="helper-text">No payment records are linked to this account yet.</p>
+        {% endif %}
+    </article>
+</section>
+
+<script>
+    (() => {
+        const startCameraButton = document.getElementById("startCamera");
+        const captureReceiptButton = document.getElementById("captureReceipt");
+        const retakeReceiptButton = document.getElementById("retakeReceipt");
+        const fileInput = document.getElementById("receipt");
+        const cameraPreview = document.getElementById("cameraPreview");
+        const cameraSnapshot = document.getElementById("cameraSnapshot");
+        const cameraCanvas = document.getElementById("cameraCanvas");
+        const cameraImageInput = document.getElementById("cameraImage");
+        const cameraSupportHint = document.getElementById("cameraSupportHint");
+        let mediaStream = null;
+
+        if (!startCameraButton) {
+            return;
+        }
+
+        const stopStream = () => {
+            if (!mediaStream) {
+                return;
+            }
+            mediaStream.getTracks().forEach((track) => track.stop());
+            mediaStream = null;
+        };
+
+        const setCameraHint = (message) => {
+            if (cameraSupportHint) {
+                cameraSupportHint.textContent = message;
+            }
+        };
+
+        startCameraButton.addEventListener("click", async () => {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                setCameraHint("Live camera access is not supported in this browser. Use the image picker above to open the device camera instead.");
+                return;
+            }
+
+            if (!window.isSecureContext) {
+                setCameraHint("Live camera access needs HTTPS or localhost in Safari and many mobile browsers. Use the image picker above or run the site over HTTPS.");
+                return;
+            }
+
+            try {
+                stopStream();
+                mediaStream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: { ideal: "environment" },
+                        width: { ideal: 1600 },
+                        height: { ideal: 1200 }
+                    },
+                    audio: false
+                });
+                cameraPreview.srcObject = mediaStream;
+                await cameraPreview.play();
+                cameraPreview.hidden = false;
+                cameraSnapshot.hidden = true;
+                captureReceiptButton.disabled = false;
+                retakeReceiptButton.disabled = true;
+                startCameraButton.textContent = "Camera Ready";
+                setCameraHint("Live camera access is ready. Capture the receipt when it is sharp and fully visible.");
+            } catch (error) {
+                setCameraHint("Camera permission was denied or unavailable. Use the image picker above to continue on this device.");
+            }
+        });
+
+        captureReceiptButton.addEventListener("click", () => {
+            if (!mediaStream) {
+                return;
+            }
+
+            const width = cameraPreview.videoWidth || 1280;
+            const height = cameraPreview.videoHeight || 720;
+            cameraCanvas.width = width;
+            cameraCanvas.height = height;
+            cameraCanvas.getContext("2d").drawImage(cameraPreview, 0, 0, width, height);
+
+            const dataUrl = cameraCanvas.toDataURL("image/jpeg", 0.92);
+            cameraSnapshot.src = dataUrl;
+            cameraSnapshot.hidden = false;
+            cameraPreview.hidden = true;
+            cameraImageInput.value = dataUrl;
+            fileInput.value = "";
+            captureReceiptButton.disabled = true;
+            retakeReceiptButton.disabled = false;
+            startCameraButton.textContent = "Use Camera Again";
+            setCameraHint("Receipt captured. You can upload it now or retake the photo.");
+            stopStream();
+        });
+
+        retakeReceiptButton.addEventListener("click", () => {
+            cameraImageInput.value = "";
+            cameraSnapshot.src = "";
+            cameraSnapshot.hidden = true;
+            cameraPreview.hidden = true;
+            captureReceiptButton.disabled = true;
+            retakeReceiptButton.disabled = true;
+            startCameraButton.textContent = "Enable Camera";
+            setCameraHint("You can retry live camera capture or use the file picker above.");
+        });
+
+        fileInput.addEventListener("change", () => {
+            if (!fileInput.files.length) {
+                return;
+            }
+            stopStream();
+            cameraImageInput.value = "";
+            cameraSnapshot.src = "";
+            cameraSnapshot.hidden = true;
+            cameraPreview.hidden = true;
+            captureReceiptButton.disabled = true;
+            retakeReceiptButton.disabled = true;
+            startCameraButton.textContent = "Enable Camera";
+            setCameraHint("A file was selected. The server will use the chosen image instead of a live camera capture.");
+        });
+
+        window.addEventListener("beforeunload", stopStream);
+    })();
+</script>
+
+{% endblock %}

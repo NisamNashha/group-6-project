@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section class="chart-panel">
+    <p class="eyebrow">Analytics</p>
+    <h1>Valid vs invalid payment trend</h1>
+    <p class="subtitle">Backend-generated chart for quick operational review.</p>
+
+    <div class="stats-inline">
+        <span>{{ valid_payments }} valid</span>
+        <span>{{ invalid_payments }} invalid</span>
+    </div>
+
+    <div class="chart-wrapper">
+        <img class="chart-image" src="{{ url_for('static', filename='chart.png') }}" alt="Valid versus invalid payment chart">
+    </div>
+</section>
+
+{% endblock %}
